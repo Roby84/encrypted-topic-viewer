@@ -393,9 +393,9 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
         group.add(refreshButton)
         group.add(ImportAction())
         group.add(ExportAction())
-        removeButton.templatePresentation.isEnabled = false
-
-        panel.add(ActionManager.getInstance().createActionToolbar("Kafka Tool", group, true).component)
+        val toolbar = ActionManager.getInstance().createActionToolbar("Kafka Tool", group, true)
+        toolbar.targetComponent = this
+        panel.add(toolbar.component)
 
 
         val searchTextField = SearchTextField()

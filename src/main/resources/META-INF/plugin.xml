@@ -18,7 +18,7 @@
     ]]></description>
 
     <change-notes><![CDATA[
-        <ul><li>1.0.1: replaced deprecated and scheduled-for-removal IDE APIs.</li></ul>
+        <ul><li>1.0.2: fixed toolbar warnings when the tool window opens.</li></ul>
     ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>
