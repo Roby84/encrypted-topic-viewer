@@ -36,7 +36,7 @@ class Producer(project: Project, val topic: String, val config: Map<String, Stri
 
         producer.send(ProducerRecord<String, ByteArray>(topic, key, value))
         LOG.info("sent:$key")
-        Notifications.Bus.notify(Notification("Kafkalytic", "Kafka", "Published $key", NotificationType.INFORMATION))
+        Notifications.Bus.notify(Notification("EncryptedTopicViewer", "Kafka", "Published $key", NotificationType.INFORMATION))
         producer.close()
     }
 }

@@ -1,0 +1,13 @@
+Encrypted Topic Viewer
+
+This product is a modified version of Kafkalytic (https://github.com/ermadan/kafkalytic)
+by Danila Ermakov, licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Changes from the original:
+- configurable AES-GCM decryption of Avro values
+- connection properties and passwords are no longer written to the IDE log
+- build and libraries updated for IntelliJ Platform 262
+- new plugin name, id, icon and settings file
+- SSL host name verification is no longer disabled
+
+Not affiliated with or endorsed by the original author, JetBrains or the Apache Software Foundation.

@@ -26,7 +26,7 @@ class KafkalyticToolWindowFactory : ToolWindowFactory {
             notification = {
                 LOG.info(it)
                 foreground {
-                    Notifications.Bus.notify(Notification("Kafkalytic", "Kafkalytic", it, NotificationType.INFORMATION))
+                    Notifications.Bus.notify(Notification("EncryptedTopicViewer", "Encrypted Topic Viewer", it, NotificationType.INFORMATION))
                 }
             }
         }

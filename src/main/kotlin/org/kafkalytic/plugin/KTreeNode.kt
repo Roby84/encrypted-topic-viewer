@@ -70,7 +70,7 @@ class KRootTreeNode(val clusterProperties: MutableMap<String, String>) : KafkaTr
 
     override fun expand() {
         if (client == null) {
-            LOG.info("Creating client with $clusterProperties")
+            LOG.info("Creating client for ${clusterProperties["bootstrap.servers"]}")
             val contextCL = Thread.currentThread().contextClassLoader
             try {
                 Thread.currentThread().contextClassLoader = this::class.java.classLoader

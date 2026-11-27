@@ -1,41 +1,32 @@
 <idea-plugin>
-    <id>org.ermadan.kafkalytic</id>
-    <name>Kafkalytic</name>
-    <vendor email="danila.ermakov@gmail.com">Danila Ermakov</vendor>
+    <id>io.github.roby84.encrypted-topic-viewer</id>
+    <name>Encrypted Topic Viewer</name>
+    <vendor>Roby84</vendor>
 
-    <description>
-        &lt;h4&gt;Kafka analysis tool:&lt;/h4&gt;
-        &lt;ul&gt;
-        &lt;li&gt;Multiple clusters support&lt;/li&gt;
-        &lt;li&gt;Topics management: create/delete/change partitions&lt;/li&gt;
-        &lt;li&gt;Display system topics&lt;/li&gt;
-        &lt;li&gt;Search topics with regexp&lt;/li&gt;
-        &lt;li&gt;Publish String/Byte serialized messages&lt;/li&gt;
-        &lt;li&gt;Bulk message generator with pattern&lt;/li&gt;
-        &lt;li&gt;Copy topic messages into another topic/cluster&lt;/li&gt;
-        &lt;li&gt;Delete messages from topic&lt;/li&gt;
-        &lt;li&gt;Search topic for specific pattern in key or value&lt;/li&gt;
-        &lt;li&gt;Consume messages with different strategies
-            &lt;ul&gt;
-                &lt;li&gt;wait for messages within specified poll time&lt;/li&gt;
-                &lt;li&gt;read latest messages&lt;/li&gt;
-                &lt;li&gt;read messages from specific partition with specific offset&lt;/li&gt;
-            &lt;/ul&gt;
-        &lt;/li&gt;
-        &lt;/ul&gt;
+    <description><![CDATA[
+        <p>Browse Kafka topics and read messages whose value is encrypted with AES-GCM and contains an Avro record.</p>
+        <p>The expected value layout is IV followed by ciphertext and authentication tag. Key length, IV length,
+        tag length and encodings are chosen by the user: there are no defaults. The secret is kept in memory only
+        and is never saved.</p>
+        <ul>
+            <li>Multiple clusters, topic management and search</li>
+            <li>Consume latest messages, wait for new ones or read a specific offset</li>
+            <li>Schema Registry support for Avro values</li>
+        </ul>
+        <p>Modified version of <a href="https://github.com/ermadan/kafkalytic">Kafkalytic</a>
+        by Danila Ermakov, Apache License 2.0.</p>
+    ]]></description>
 
-        bug tracker: https://github.com/ermadan/kafkalytic/issues
-    </description>
+    <change-notes><![CDATA[
+        <ul><li>First release: configurable AES-GCM decryption for Avro values.</li></ul>
+    ]]></change-notes>
+
+    <depends>com.intellij.modules.platform</depends>
 
     <extensions defaultExtensionNs="com.intellij">
         <applicationService serviceImplementation="org.kafkalytic.plugin.KafkaStateComponent"/>
 
-        <toolWindow id="Kafkalytic" anchor="right" factoryClass="org.kafkalytic.plugin.KafkalyticToolWindowFactory" icon="/icons/kafka2.svg"/>
-        <notificationGroup id="Kafkalytic" displayType="BALLOON"/>
+        <toolWindow id="Encrypted Topics" anchor="right" factoryClass="org.kafkalytic.plugin.KafkalyticToolWindowFactory" icon="/icons/kafka2.svg"/>
+        <notificationGroup id="EncryptedTopicViewer" displayType="BALLOON"/>
     </extensions>
-    <change-notes>
-        - avro deserializer added
-    </change-notes>
-    <depends>com.intellij.modules.lang</depends>
-    <idea-version since-build="202.*"/>
 </idea-plugin>

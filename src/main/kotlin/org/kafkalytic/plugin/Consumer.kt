@@ -17,12 +17,19 @@ fun consume(topic: String, props: Map<String, Any>, dialog: ConsumeDialog, progr
     local.put("value.deserializer", Class.forName(dialog.getValueDeserializer()))
     if (!dialog.getSchemaRegistryUrl().isNullOrEmpty())
         local.put("schema.registry.url", dialog.getSchemaRegistryUrl())
+    local.putAll(dialog.getDecryptConfig())
 
 //    local.put("max.poll.records", 1)
 
-    LOG.info(local.toString())
-    LOG.info(props.toString())
-    val consumer = KafkaConsumer<Any, Any>(local)
+    // le proprieta' non vanno loggate: contengono password e secret
+    // Kafka risolve le classi di default col context class loader: dev'essere quello del plugin
+    val contextCL = Thread.currentThread().contextClassLoader
+    val consumer = try {
+        Thread.currentThread().contextClassLoader = ConsumeDialog::class.java.classLoader
+        KafkaConsumer<Any, Any>(local)
+    } finally {
+        Thread.currentThread().contextClassLoader = contextCL
+    }
     when (dialog.getMode()) {
         0 -> {
             consumer.subscribe(listOf(topic))

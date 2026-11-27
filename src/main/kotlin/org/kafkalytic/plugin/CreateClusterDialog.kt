@@ -9,7 +9,6 @@ import com.intellij.openapi.ui.Messages
 import com.intellij.ui.table.JBTable
 import org.apache.kafka.clients.admin.AdminClient
 import org.apache.kafka.common.KafkaException
-import org.codehaus.groovy.runtime.StackTraceUtils
 import java.awt.BorderLayout
 import java.awt.GridLayout
 import java.io.FileReader
@@ -71,7 +70,9 @@ class CreateClusterDialog(val project: Project) : Messages.InputDialog(
                 AdminClient.create(getCluster() as Map<String, Any>).close()
                 info("Connection successful")
             } catch (e: KafkaException) {
-                info("Cannot connect to Kafka cluster using: \n ${getCluster()}. Error\n ${StackTraceUtils.extractRootCause(e).toString()}")
+                val rootCause = generateSequence<Throwable>(e) { it.cause }.last()
+                // niente getCluster() intero nel messaggio: contiene le password
+                info("Cannot connect to Kafka cluster ${getCluster()["bootstrap.servers"]}. Error\n $rootCause")
             }
             Thread.currentThread().contextClassLoader = contextCL
         }
@@ -151,9 +152,6 @@ class CreateClusterDialog(val project: Project) : Messages.InputDialog(
                     "security.protocol" to securityProtocol.text,
                     "sasl.jaas.config" to saslJaasConfig.text).filterValues { it != null && it.trim() != "" })
         }
-        LOG.info("connection properties:$props")
-        //fix ssl handshake
-        props.put("ssl.endpoint.identification.algorithm", "")
         return props
     }
 }

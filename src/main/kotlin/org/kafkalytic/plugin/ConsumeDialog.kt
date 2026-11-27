@@ -4,6 +4,7 @@ import io.confluent.kafka.serializers.KafkaAvroDeserializer
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.DialogWrapper
+import com.intellij.openapi.ui.ValidationInfo
 import org.apache.kafka.common.serialization.*
 import java.awt.Color
 import java.awt.Dimension
@@ -24,6 +25,12 @@ class ConsumeDialog(topic: String, val config: KafkaStateComponent) : DialogWrap
     private lateinit var keyDeserializer: JComboBox<String>
     private lateinit var valueDeserializer: JComboBox<String>
     private lateinit var schemaRegistryUrl: JTextField
+    private lateinit var secret: JPasswordField
+    private lateinit var secretEncoding: JComboBox<String>
+    private lateinit var keyBytes: JComboBox<String>
+    private lateinit var ivBytes: JTextField
+    private lateinit var tagBits: JComboBox<String>
+    private lateinit var payloadEncoding: JComboBox<String>
     private lateinit var radios: List<JRadioButton>
     private lateinit var printOptionsPanel: PrintOptionsPanel
     override fun stateChanged(e: ChangeEvent?) {
@@ -49,7 +56,7 @@ class ConsumeDialog(topic: String, val config: KafkaStateComponent) : DialogWrap
                 KafkaAvroDeserializer::class.java).map { it.getSimpleName() }.toTypedArray()
         keyDeserializer = ComboBox(deserializers)
         keyDeserializer.preferredSize = Dimension(40, 24)
-        valueDeserializer = ComboBox(deserializers)
+        valueDeserializer = ComboBox(deserializers + DecryptingAvroDeserializer::class.java.simpleName)
         valueDeserializer.preferredSize = Dimension(40, 24)
         val gridLayout = GridLayout(0, 2)
         val deserizalizerSubPanel = JPanel(gridLayout)
@@ -57,6 +64,22 @@ class ConsumeDialog(topic: String, val config: KafkaStateComponent) : DialogWrap
         gridLayout.vgap = 2
         deserizalizerSubPanel.addLabelled("Key deserializer", keyDeserializer)
         deserizalizerSubPanel.addLabelled("Value deserializer", valueDeserializer)
+        secret = JPasswordField() // solo in memoria, mai salvato
+        deserizalizerSubPanel.addLabelled("Decrypt secret", secret)
+        // nessun default: parte vuoto, poi ripropone l'ultimo valore usato (mai il secret)
+        fun choice(name: String, values: Array<String>) = ComboBox(arrayOf("") + values).apply {
+            selectedItem = config.config[name] ?: ""
+        }
+        secretEncoding = choice(DECRYPT_SECRET_ENCODING, SECRET_ENCODINGS)
+        keyBytes = choice(DECRYPT_KEY_BYTES, KEY_SIZES)
+        ivBytes = JTextField(config.config[DECRYPT_IV_BYTES] ?: "")
+        tagBits = choice(DECRYPT_TAG_BITS, TAG_SIZES)
+        payloadEncoding = choice(DECRYPT_PAYLOAD_ENCODING, PAYLOAD_ENCODINGS)
+        deserizalizerSubPanel.addLabelled("Secret encoding", secretEncoding)
+        deserizalizerSubPanel.addLabelled("AES key length (bytes)", keyBytes)
+        deserizalizerSubPanel.addLabelled("IV length (bytes)", ivBytes)
+        deserizalizerSubPanel.addLabelled("GCM tag length (bits)", tagBits)
+        deserizalizerSubPanel.addLabelled("Payload encoding", payloadEncoding)
         deserizalizerSubPanel.border = BorderFactory.createLineBorder(Color.GRAY, 1, true)
 
         val methodSubPanel = JPanel(GridLayout(3, 5))
@@ -100,7 +123,33 @@ class ConsumeDialog(topic: String, val config: KafkaStateComponent) : DialogWrap
     }
 
     fun getKeyDeserializer() = if ("KafkaAvroDeserializer" == keyDeserializer.selectedItem) "io.confluent.kafka.serializers." + keyDeserializer.selectedItem else "org.apache.kafka.common.serialization." + keyDeserializer.selectedItem
-    fun getValueDeserializer() = if ("KafkaAvroDeserializer" == valueDeserializer.selectedItem) "io.confluent.kafka.serializers." + valueDeserializer.selectedItem else "org.apache.kafka.common.serialization." + valueDeserializer.selectedItem
+    fun getValueDeserializer() = when (valueDeserializer.selectedItem) {
+        DecryptingAvroDeserializer::class.java.simpleName -> DecryptingAvroDeserializer::class.java.name
+        "KafkaAvroDeserializer" -> KafkaAvroDeserializer::class.java.name
+        else -> "org.apache.kafka.common.serialization." + valueDeserializer.selectedItem
+    }
+    private fun decryptParameters() = mapOf(
+            DECRYPT_SECRET_ENCODING to secretEncoding.selectedItem as String,
+            DECRYPT_KEY_BYTES to keyBytes.selectedItem as String,
+            DECRYPT_IV_BYTES to ivBytes.text.trim(),
+            DECRYPT_TAG_BITS to tagBits.selectedItem as String,
+            DECRYPT_PAYLOAD_ENCODING to payloadEncoding.selectedItem as String)
+
+    private fun isDecrypting() = valueDeserializer.selectedItem == DecryptingAvroDeserializer::class.java.simpleName
+
+    fun getDecryptConfig(): Map<String, String> =
+            if (isDecrypting()) decryptParameters() + (DECRYPT_SECRET to String(secret.password)) else emptyMap()
+
+    override fun doValidate(): ValidationInfo? {
+        if (!isDecrypting()) return null
+        return runCatching { decryptorFrom(getDecryptConfig()) }.exceptionOrNull()
+                ?.let { ValidationInfo(it.message ?: "Invalid decrypt parameters", valueDeserializer) }
+    }
+
+    override fun doOKAction() {
+        if (isDecrypting()) config.config.putAll(decryptParameters())
+        super.doOKAction()
+    }
     fun getDecrement() = if (radios[1].isSelected) decrement.text.toInt() else 0
     fun getPartition() = if (radios[2].isSelected) partition.text.toInt() else 0
     fun getOffset() = if (radios[2].isSelected) offset.text.toLong() else 0

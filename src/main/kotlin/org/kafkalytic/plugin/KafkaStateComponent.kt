@@ -6,7 +6,7 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.util.xmlb.XmlSerializerUtil
 
-@State(name = "Kafkalytic", storages = [Storage("1kafkalytic2.xml")])
+@State(name = "EncryptedTopicViewer", storages = [Storage("encryptedTopicViewer.xml")])
 class KafkaStateComponent : PersistentStateComponent<KafkaStateComponent> {
     private val LOG = Logger.getInstance("KafkaStateComponent")
 
@@ -24,17 +24,16 @@ class KafkaStateComponent : PersistentStateComponent<KafkaStateComponent> {
     }
 
     override fun getState(): KafkaStateComponent {
-        LOG.info("Save state:$this")
+        LOG.info("Save state: ${clusters.keys}") // mai le proprieta': contengono password
         return this
     }
 
     override fun loadState(state: KafkaStateComponent) {
-        LOG.info("Load state:$state")
         //upgrade to configuration with name not present originally
         state.clusters = state.clusters.map { (k, m) -> m.putIfAbsent("name", m["bootstrap.servers"]!!); k to m }
                 .toMap().toMutableMap()
         XmlSerializerUtil.copyBean(state, this);
-        LOG.info("Load state:$this")
+        LOG.info("Load state: ${clusters.keys}")
     }
 
     override fun toString(): String {

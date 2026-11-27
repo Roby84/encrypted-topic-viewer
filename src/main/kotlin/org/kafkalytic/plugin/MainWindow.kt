@@ -106,7 +106,7 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
 
         add(mainSplit, BorderLayout.CENTER)
 
-        config.clusters.forEach { LOG.info("init node:$it"); zRoot.add(KRootTreeNode(it.value)) }
+        config.clusters.forEach { LOG.info("init node:${it.key}"); zRoot.add(KRootTreeNode(it.value)) }
         tree.expandPath(TreePath(zRoot))
 
         tree.addTreeSelectionListener {
@@ -441,11 +441,7 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
             if (config.clusters[cluster["name"]] != null) {
                 cluster["name"] = cluster["name"] + "1"
             }
-            LOG.info("added:$cluster")
-            // fix ssl handshake
-            if(cluster["ssl.endpoint.identification.algorithm"] == null){
-                cluster["ssl.endpoint.identification.algorithm"]=""
-            }
+            LOG.info("added:${cluster["name"]}")
             zRoot.add(KRootTreeNode(cluster))
             treeModel.reload(zRoot)
             config.addCluster(cluster)
@@ -581,7 +577,7 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
             if (config.config["printToFileSelected"]?.toBoolean() == true) {
                 Files.write(Paths.get(config.config["printToFile"]), "${ if (header.isEmpty()) "" else  "header: ${header}"} \n ${value}".toByteArray(), StandardOpenOption.APPEND, StandardOpenOption.CREATE)
             }
-            Notifications.Bus.notify(Notification("Kafkalytic", "topic:${record.topic()}",
+            Notifications.Bus.notify(Notification("EncryptedTopicViewer", "topic:${record.topic()}",
                 "${ if (header.isEmpty()) "" else  "header: $header \n"} key: $key, partition:${record.partition()}, offset:${record.offset()}" +
                             if (config.config["printToEventSelected"]?.toBoolean() != false) ", message:\n$value" else "",
                     NotificationType.INFORMATION))

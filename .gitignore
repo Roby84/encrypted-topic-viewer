@@ -8,3 +8,6 @@
 gradle.properties
 gradle/wrapper/gradle-wrapper.jar
 gradle/
+
+/.intellijPlatform/
+/.kotlin/
