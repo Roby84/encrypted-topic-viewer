@@ -58,11 +58,11 @@ import javax.xml.transform.stream.StreamResult
 
 class MainWindow(stateComponent: KafkaStateComponent, private val project: Project) : JPanel(BorderLayout()) {
     private val LOG = Logger.getInstance("Kafkalytic")
-    private val ADD_ICON by lazy { IconLoader.getIcon("/general/add.png", MainWindow::class.java) }
-    private val REMOVE_ICON by lazy { IconLoader.getIcon("/general/remove.png", MainWindow::class.java) }
-    private val REFRESH_ICON by lazy { IconLoader.getIcon("/actions/refresh.png", MainWindow::class.java) }
-    private val EXPORT_ICON by lazy { IconLoader.getIcon("/actions/install.png", MainWindow::class.java) }
-    private val IMPORT_ICON by lazy { IconLoader.getIcon("/actions/uninstall.png", MainWindow::class.java) }
+    private val ADD_ICON = com.intellij.icons.AllIcons.General.Add
+    private val REMOVE_ICON = com.intellij.icons.AllIcons.General.Remove
+    private val REFRESH_ICON = com.intellij.icons.AllIcons.Actions.Refresh
+    private val EXPORT_ICON = com.intellij.icons.AllIcons.ToolbarDecorator.Export
+    private val IMPORT_ICON = com.intellij.icons.AllIcons.ToolbarDecorator.Import
     private val zRoot by lazy { DefaultMutableTreeNode("Kafka") }
     private val treeModel by lazy { DefaultTreeModel(zRoot) }
     private val tree by lazy { Tree(treeModel) }
