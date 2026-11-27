@@ -5,7 +5,7 @@ plugins {
 }
 
 group 'io.github.roby84'
-version '1.0.0'
+version '1.0.1'
 
 processResources {
     from(files('LICENSE', 'NOTICE')) { into 'META-INF' } // richiesto da Apache-2.0
@@ -34,7 +34,11 @@ configurations.runtimeClasspath {
     exclude group: 'org.jetbrains.kotlinx'
 }
 
-kotlin { jvmToolchain(25) }
+kotlin {
+    jvmToolchain(25)
+    // niente metodi ponte per i default delle interfacce dell'IDE (ToolWindowFactory)
+    compilerOptions { jvmDefault = org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode.NO_COMPATIBILITY }
+}
 
 intellijPlatform {
     buildSearchableOptions = false

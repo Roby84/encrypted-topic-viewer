@@ -168,7 +168,7 @@ class KTopicTreeNode(topicName: String, clusterNode: KRootTreeNode) : DefaultMut
 
     fun getTopicName() = userObject as String
     fun getPartitions() = cluster.client.let {
-        if (it == null) emptyList() else it.describeTopics(listOf(getTopicName())).all().get().values.first().partitions()
+        if (it == null) emptyList() else it.describeTopics(listOf(getTopicName())).allTopicNames().get().values.first().partitions()
     }
 
     fun deleteRecords(offset: Long) {

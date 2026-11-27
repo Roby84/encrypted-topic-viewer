@@ -18,7 +18,7 @@
     ]]></description>
 
     <change-notes><![CDATA[
-        <ul><li>First release: configurable AES-GCM decryption for Avro values.</li></ul>
+        <ul><li>1.0.1: replaced deprecated and scheduled-for-removal IDE APIs.</li></ul>
     ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>

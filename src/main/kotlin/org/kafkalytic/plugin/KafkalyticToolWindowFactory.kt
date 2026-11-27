@@ -3,7 +3,7 @@ package org.kafkalytic.plugin
 import com.intellij.notification.Notification
 import com.intellij.notification.NotificationType
 import com.intellij.notification.Notifications
-import com.intellij.openapi.components.ServiceManager
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
@@ -14,7 +14,7 @@ import java.util.*
 
 class KafkalyticToolWindowFactory : ToolWindowFactory {
 
-    private val config: KafkaStateComponent = ServiceManager.getService(KafkaStateComponent::class.java)
+    private val config: KafkaStateComponent = ApplicationManager.getApplication().getService(KafkaStateComponent::class.java)
 
     companion object Formatter {
         private val formatter = NumberFormat.getInstance(Locale.US) as DecimalFormat
@@ -33,8 +33,7 @@ class KafkalyticToolWindowFactory : ToolWindowFactory {
     }
 
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        val contentFactory = ContentFactory.SERVICE.getInstance()
-        val content = contentFactory!!.createContent(MainWindow(config, project), "", false)
+        val content = ContentFactory.getInstance().createContent(MainWindow(config, project), "", false)
         toolWindow.contentManager!!.addContent(content)
     }
 }

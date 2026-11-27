@@ -46,7 +46,7 @@ class ProgressDialog(val topic: String, client: AdminClient, private val mainWin
                 .setDimensionServiceKey("Kafkalytic")
                 .setOnShowCallback { update() }
                 .build()
-        wrapper.setImages(listOf(ImageLoader.loadFromResource("/icons/kafka.png")))
+        wrapper.setImages(listOf(ImageLoader.loadFromResource("/icons/kafka.png", ProgressDialog::class.java)))
         Disposer.register(wrapper, processor)
         wrapper.setTitle("Consumption progress for topic $topic")
         wrapper.show()
@@ -89,7 +89,7 @@ class OffsetsTableModel(val dialog: ProgressDialog, val topicName: String, priva
     private val LOG = Logger.getInstance("Kafkalytic")
     private var consumerRemaining: List<MutableMap<Int, Long>>? = null
     fun updateDetails() {
-        val partitions = client.describeTopics(listOf(topicName)).all().get().values.first().partitions()
+        val partitions = client.describeTopics(listOf(topicName)).allTopicNames().get().values.first().partitions()
 //        partitions.forEach { addColumn(it.partition()) }
         val listOffsets = client.listOffsets(partitions.map { TopicPartition(topicName, it.partition()) to OffsetSpec.latest() }.toMap())
         val offsets = listOffsets.all().get(5, TimeUnit.SECONDS)
