@@ -73,6 +73,8 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
     private val removeButton by lazy { RemoveAction() }
     private val refreshButton by lazy { RefreshAction() }
     private val config = stateComponent
+    @Volatile
+    private var runningTask: ProgressIndicator? = null
     private val taskQueue = BackgroundTaskQueue(project, "Kafkalytic queue")
     private val longTaskQueue = BackgroundTaskQueue(project, "Kafkalytic long task queue")
 
@@ -324,7 +326,7 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
                 if (node is KafkaNode) {
                     background("Expanding node $node") {
                         node.expand()
-                        treeModel.reload(node)
+                        foreground { treeModel.reload(node) }
                     }
                 }
             }
@@ -391,6 +393,7 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
         group.add(addButton)
         group.add(removeButton)
         group.add(refreshButton)
+        group.add(StopAction())
         group.add(ImportAction())
         group.add(ExportAction())
         val toolbar = ActionManager.getInstance().createActionToolbar("Kafka Tool", group, true)
@@ -438,15 +441,14 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
     }
 
     private fun addCluster(cluster: MutableMap<String, String>) {
-        background("Adding Kafka cluster ${cluster["name"]}") {
-            if (config.clusters[cluster["name"]] != null) {
-                cluster["name"] = cluster["name"] + "1"
-            }
-            LOG.info("added:${cluster["name"]}")
-            zRoot.add(KRootTreeNode(cluster))
-            treeModel.reload(zRoot)
-            config.addCluster(cluster)
+        // niente rete qui: resta sul thread grafico, l'albero si aggiorna solo da li'
+        if (config.clusters[cluster["name"]] != null) {
+            cluster["name"] = cluster["name"] + "1"
         }
+        LOG.info("added:${cluster["name"]}")
+        zRoot.add(KRootTreeNode(cluster))
+        treeModel.reload(zRoot)
+        config.addCluster(cluster)
     }
 
     inner class RemoveAction : AnAction("Remove", "Remove Kafka cluster node", REMOVE_ICON) {
@@ -472,13 +474,31 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
         }
     }
 
+    // ponytail: ferma il task lungo in corso (consume, search, copy); quelli in coda partono dopo
+    inner class StopAction : AnAction("Stop", "Stop consuming messages", com.intellij.icons.AllIcons.Actions.Suspend) {
+        override fun actionPerformed(e: AnActionEvent) {
+            runningTask?.cancel()
+        }
+
+        override fun update(e: AnActionEvent) {
+            e.presentation.isEnabled = runningTask != null
+        }
+
+        override fun getActionUpdateThread() = com.intellij.openapi.actionSystem.ActionUpdateThread.BGT
+    }
+
     inner class ImportAction : AnAction("Import Clusters", "Import clusters from file", IMPORT_ICON) {
         override fun actionPerformed(e: AnActionEvent) {
             val fcd = FileChooserDescriptor(true, false, false, false, false, false)
             val file = FileChooser.chooseFile(fcd, project, null)
             if (file != null) {
-                val clusters = Gson().fromJson(String(Files.readAllBytes(Paths.get(file.canonicalPath))), Map::class.java)
-                clusters.forEach { addCluster((it.value as Map<String, String>).toMutableMap()) }
+                try {
+                    val clusters = Gson().fromJson(String(Files.readAllBytes(Paths.get(file.canonicalPath))), Map::class.java)
+                    clusters.forEach { addCluster((it.value as Map<String, String>).toMutableMap()) }
+                } catch (ex: RuntimeException) { // JSON non valido o con un'altra struttura
+                    info("This is not a clusters.json file created by Export Clusters.\n" +
+                            "For a .properties file use Add, then Load properties from file.")
+                }
             }
         }
     }
@@ -509,7 +529,18 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
     }
 
     fun background(title: String, queue: BackgroundTaskQueue = taskQueue, task: (ProgressIndicator) -> Unit) {
-        background(project, title, queue, task)
+        if (queue !== longTaskQueue) {
+            background(project, title, queue, task)
+        } else {
+            background(project, title, queue) { progress ->
+                runningTask = progress
+                try {
+                    task(progress)
+                } finally {
+                    runningTask = null
+                }
+            }
+        }
     }
 
     class CancelableTask(title: String, project: Project?, val task: (ProgressIndicator) -> Unit) : Task.Backgroundable(project, title, true) {

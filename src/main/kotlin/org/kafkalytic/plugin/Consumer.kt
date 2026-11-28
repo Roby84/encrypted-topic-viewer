@@ -30,7 +30,7 @@ fun consume(topic: String, props: Map<String, Any>, dialog: ConsumeDialog, progr
     } finally {
         Thread.currentThread().contextClassLoader = contextCL
     }
-    when (dialog.getMode()) {
+    try { when (dialog.getMode()) {
         0 -> {
             consumer.subscribe(listOf(topic))
             consume(consumer, dialog.getWaitFor(), dialog.getPolls(), progress, win)
@@ -53,8 +53,12 @@ fun consume(topic: String, props: Map<String, Any>, dialog: ConsumeDialog, progr
             consumer.seek(TopicPartition(topic, dialog.getPartition()), dialog.getOffset())
             consume(consumer, 1, 5, progress, win)
         }
+    } } catch (e: org.apache.kafka.common.KafkaException) {
+        // la causa vera (es. "Tag mismatch") sta in fondo alla catena
+        val cause = generateSequence<Throwable>(e) { it.cause }.last()
+        error("Cannot read topic $topic\n${cause.javaClass.simpleName}: ${cause.message}", e)
     }
-    consumer.unsubscribe()
+    consumer.close() // anche dopo Stop: altrimenti resta nel gruppo e la lettura successiva aspetta
 }
 
 private fun consume(consumer: KafkaConsumer<Any, Any>, howMany: Int, polls: Int, progress: ProgressIndicator, win: MainWindow) {

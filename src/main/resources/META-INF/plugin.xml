@@ -18,7 +18,8 @@
     ]]></description>
 
     <change-notes><![CDATA[
-        <ul><li>1.0.3: fixed invisible toolbar buttons (Add, Remove, Refresh, Import, Export).</li></ul>
+        <ul><li>1.0.5: Stop button, optional clear prefix before the encrypted part, consume errors are shown,
+            deserializers and Schema Registry URL are remembered, fixes thread errors when adding a cluster.</li></ul>
     ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>

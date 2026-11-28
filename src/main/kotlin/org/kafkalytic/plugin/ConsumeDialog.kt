@@ -31,6 +31,8 @@ class ConsumeDialog(topic: String, val config: KafkaStateComponent) : DialogWrap
     private lateinit var ivBytes: JTextField
     private lateinit var tagBits: JComboBox<String>
     private lateinit var payloadEncoding: JComboBox<String>
+    private lateinit var prefixBytes: JTextField
+    private lateinit var prefixAction: JComboBox<String>
     private lateinit var radios: List<JRadioButton>
     private lateinit var printOptionsPanel: PrintOptionsPanel
     override fun stateChanged(e: ChangeEvent?) {
@@ -58,6 +60,9 @@ class ConsumeDialog(topic: String, val config: KafkaStateComponent) : DialogWrap
         keyDeserializer.preferredSize = Dimension(40, 24)
         valueDeserializer = ComboBox(deserializers + DecryptingAvroDeserializer::class.java.simpleName)
         valueDeserializer.preferredSize = Dimension(40, 24)
+        // ripropone l'ultima scelta: altrimenti torna su String e il valore resta cifrato senza errori
+        config.config["deserializer.key"]?.let { keyDeserializer.selectedItem = it }
+        config.config["deserializer.value"]?.let { valueDeserializer.selectedItem = it }
         val gridLayout = GridLayout(0, 2)
         val deserizalizerSubPanel = JPanel(gridLayout)
         gridLayout.hgap = 2
@@ -80,6 +85,10 @@ class ConsumeDialog(topic: String, val config: KafkaStateComponent) : DialogWrap
         deserizalizerSubPanel.addLabelled("IV length (bytes)", ivBytes)
         deserizalizerSubPanel.addLabelled("GCM tag length (bits)", tagBits)
         deserizalizerSubPanel.addLabelled("Payload encoding", payloadEncoding)
+        prefixBytes = JTextField(config.config[DECRYPT_PREFIX_BYTES] ?: "")
+        prefixAction = choice(DECRYPT_PREFIX_ACTION, PREFIX_ACTIONS)
+        deserizalizerSubPanel.addLabelled("Clear prefix length (bytes)", prefixBytes)
+        deserizalizerSubPanel.addLabelled("Clear prefix after decrypt", prefixAction)
         deserizalizerSubPanel.border = BorderFactory.createLineBorder(Color.GRAY, 1, true)
 
         val methodSubPanel = JPanel(GridLayout(3, 5))
@@ -106,7 +115,7 @@ class ConsumeDialog(topic: String, val config: KafkaStateComponent) : DialogWrap
         methodSubPanel.add(offset)
         methodSubPanel.add(JLabel(" offset"))
 
-        schemaRegistryUrl = JTextField()
+        schemaRegistryUrl = JTextField(config.config["schema.registry.url"] ?: "")
         methodSubPanel.add(schemaRegistryUrl)
         methodSubPanel.add(JLabel(" schema registry url"))
 
@@ -133,7 +142,9 @@ class ConsumeDialog(topic: String, val config: KafkaStateComponent) : DialogWrap
             DECRYPT_KEY_BYTES to keyBytes.selectedItem as String,
             DECRYPT_IV_BYTES to ivBytes.text.trim(),
             DECRYPT_TAG_BITS to tagBits.selectedItem as String,
-            DECRYPT_PAYLOAD_ENCODING to payloadEncoding.selectedItem as String)
+            DECRYPT_PAYLOAD_ENCODING to payloadEncoding.selectedItem as String,
+            DECRYPT_PREFIX_BYTES to prefixBytes.text.trim(),
+            DECRYPT_PREFIX_ACTION to prefixAction.selectedItem as String)
 
     private fun isDecrypting() = valueDeserializer.selectedItem == DecryptingAvroDeserializer::class.java.simpleName
 
@@ -141,13 +152,17 @@ class ConsumeDialog(topic: String, val config: KafkaStateComponent) : DialogWrap
             if (isDecrypting()) decryptParameters() + (DECRYPT_SECRET to String(secret.password)) else emptyMap()
 
     override fun doValidate(): ValidationInfo? {
-        if (!isDecrypting()) return null
+        if (!isDecrypting()) return if (secret.password.isEmpty()) null else ValidationInfo(
+                "Select DecryptingAvroDeserializer to use the secret", valueDeserializer)
         return runCatching { decryptorFrom(getDecryptConfig()) }.exceptionOrNull()
                 ?.let { ValidationInfo(it.message ?: "Invalid decrypt parameters", valueDeserializer) }
     }
 
     override fun doOKAction() {
         if (isDecrypting()) config.config.putAll(decryptParameters())
+        config.config["deserializer.key"] = keyDeserializer.selectedItem as String
+        config.config["deserializer.value"] = valueDeserializer.selectedItem as String
+        config.config["schema.registry.url"] = schemaRegistryUrl.text.trim()
         super.doOKAction()
     }
     fun getDecrement() = if (radios[1].isSelected) decrement.text.toInt() else 0

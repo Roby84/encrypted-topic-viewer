@@ -5,7 +5,7 @@ plugins {
 }
 
 group 'io.github.roby84'
-version '1.0.3'
+version '1.0.5'
 
 processResources {
     from(files('LICENSE', 'NOTICE')) { into 'META-INF' } // richiesto da Apache-2.0

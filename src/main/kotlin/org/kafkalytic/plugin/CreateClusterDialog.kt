@@ -1,8 +1,6 @@
 package org.kafkalytic.plugin
 
 import com.intellij.openapi.diagnostic.Logger
-import com.intellij.openapi.fileChooser.FileChooser
-import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.InputValidator
 import com.intellij.openapi.ui.Messages
@@ -77,11 +75,11 @@ class CreateClusterDialog(val project: Project) : Messages.InputDialog(
             Thread.currentThread().contextClassLoader = contextCL
         }
         browse.addActionListener {
-            val fcd = FileChooserDescriptor(true, false, false, false, false, false)
-            val props = Properties()
-            val file = FileChooser.chooseFile(fcd, project, null)
-            if (file != null) {
-                props.load(FileReader(file.canonicalPath))
+            // JFileChooser e non il FileChooser dell'IDE: quello falliva con "EDT only" dentro questo dialogo
+            val chooser = javax.swing.JFileChooser()
+            if (chooser.showOpenDialog(messagePanel) == javax.swing.JFileChooser.APPROVE_OPTION) try {
+                val props = Properties()
+                FileReader(chooser.selectedFile).use { props.load(it) }
                 props.entries.forEach { tableModel.addRow(arrayOf(it.key, it.value)) }
                 props.getProperty("bootstrap.servers")?.let { myField.text = it }
                 props.getProperty("ssl.truststore.location")?.let { trustPath.text = it }
@@ -93,6 +91,10 @@ class CreateClusterDialog(val project: Project) : Messages.InputDialog(
                 props.getProperty("sasl.mechanism")?.let { saslMechanism.text = it }
                 props.getProperty("security.protocol")?.let { securityProtocol.text = it }
                 props.getProperty("sasl.jaas.config")?.let { saslJaasConfig.text = it }
+            } catch (e: Exception) {
+                // classe e punto dell'errore, mai il contenuto del file
+                info("Cannot load properties: ${e.javaClass.simpleName}: ${e.message}\n" +
+                        e.stackTrace.take(5).joinToString("\n"))
             }
         }
         name = JTextField()
