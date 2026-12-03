@@ -2,6 +2,11 @@ package org.kafkalytic.plugin
 
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonArray
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import com.google.gson.JsonParseException
+import com.google.gson.JsonParser
 import com.google.gson.JsonSyntaxException
 import com.intellij.lang.Language
 import com.intellij.notification.Notification
@@ -575,9 +580,8 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
         }.trim()
         return if (value.startsWith("{")) {
             try {
-                val gson = GsonBuilder().setPrettyPrinting().create()
-                "JSON" to gson.toJson(gson.fromJson(value, Map::class.java))
-            } catch (e: JsonSyntaxException) {
+                "JSON" to prettyGson.toJson(nestedJson(JsonParser.parseString(value)))
+            } catch (e: JsonParseException) {
                 "TEXT" to value
             }
         } else if (value.startsWith("<")) {
@@ -604,7 +608,22 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
             val (lang, value) = format(record.value())
             val header = extractCustomHeader(record.headers())
             if (config.config["printToEditorSelected"]?.toBoolean() != false) {
-                openEditor(key, "${ if (header.isEmpty()) "" else "header: $header"} $value", lang)
+                val title = "${record.topic()}-${record.partition()}-${record.offset()}"
+                if (lang == "JSON") {
+                    // un solo JSON valido: metadati, header e valore, ripiegabile e indentato
+                    val doc = JsonObject()
+                    doc.addProperty("key", key)
+                    doc.addProperty("partition", record.partition())
+                    doc.addProperty("offset", record.offset())
+                    doc.addProperty("timestamp", record.timestamp())
+                    val headers = JsonObject()
+                    record.headers().forEach { headers.addProperty(it.key(), printable(it.value())) }
+                    doc.add("headers", headers)
+                    doc.add("value", JsonParser.parseString(value))
+                    openEditor(title, prettyGson.toJson(doc), lang)
+                } else {
+                    openEditor(title, "${ if (header.isEmpty()) "" else "header: $header\n\n"}$value", lang)
+                }
             }
             if (config.config["printToFileSelected"]?.toBoolean() == true) {
                 Files.write(Paths.get(config.config["printToFile"]), "${ if (header.isEmpty()) "" else  "header: ${header}"} \n ${value}".toByteArray(), StandardOpenOption.APPEND, StandardOpenOption.CREATE)
@@ -617,7 +636,26 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
     }
 
     fun extractCustomHeader(headers: Headers): String {
-        return  headers.toArray().mapIndexed { index, it -> "[ key ${index + 1}:  ${it.key()}, value ${index + 1}: ${String(it.value())} ] "}.joinToString(" | ")
+        return headers.toArray().joinToString("; ") { "${it.key()}=${printable(it.value())}" }
+    }
+
+    private val prettyGson = GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
+
+    /** Testo se leggibile, altrimenti i byte in esadecimale (gli header binari come l'id schema). */
+    private fun printable(bytes: ByteArray?): String {
+        if (bytes == null) return ""
+        val text = String(bytes, Charsets.UTF_8)
+        return if (text.any { it.isISOControl() && it != '\t' } || text.contains('�'))
+            "0x" + HexFormat.of().formatHex(bytes) else text
+    }
+
+    /** Le stringhe che contengono a loro volta JSON diventano JSON annidato, non testo con gli apici escapati. */
+    private fun nestedJson(e: JsonElement): JsonElement = when {
+        e.isJsonObject -> JsonObject().also { o -> e.asJsonObject.entrySet().forEach { o.add(it.key, nestedJson(it.value)) } }
+        e.isJsonArray -> JsonArray().also { a -> e.asJsonArray.forEach { a.add(nestedJson(it)) } }
+        e.isJsonPrimitive && e.asJsonPrimitive.isString && e.asString.trim().let { it.startsWith("{") || it.startsWith("[") } ->
+            try { nestedJson(JsonParser.parseString(e.asString)) } catch (x: JsonParseException) { e }
+        else -> e
     }
 
 }

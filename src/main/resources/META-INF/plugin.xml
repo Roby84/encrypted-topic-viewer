@@ -18,8 +18,11 @@
     ]]></description>
 
     <change-notes><![CDATA[
-        <ul><li>1.0.5: Stop button, optional clear prefix before the encrypted part, consume errors are shown,
-            deserializers and Schema Registry URL are remembered, fixes thread errors when adding a cluster.</li></ul>
+        <ul><li>1.0.8: one valid JSON per message (key, partition, offset, headers, value; nested JSON strings expanded),
+            Recent keeps listening for new messages until Stop, tool window icon visible on dark themes.</li>
+            <li>1.0.7: the secret can also be given as hexadecimal digits.</li>
+            <li>1.0.6: consume always reports errors or that no message was read, and loads classes from the plugin
+            while reading.</li></ul>
     ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>

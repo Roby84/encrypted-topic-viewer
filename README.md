@@ -9,7 +9,8 @@ Modified version of [Kafkalytic](https://github.com/ermadan/kafkalytic), see `NO
 An optional clear prefix of any length may precede it: set its length (0 if none) and whether
 to keep it in front of the decrypted bytes or drop it.
 In the consume dialog pick `DecryptingAvroDeserializer` and fill every field: there are no defaults.
-A secret longer than the key length is truncated. The secret is never saved.
+The secret can be plain text, Base64 or hexadecimal digits; one longer than the key length is truncated.
+The secret is never saved.
 
 ## Build
 

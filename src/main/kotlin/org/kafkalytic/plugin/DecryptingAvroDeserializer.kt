@@ -18,7 +18,7 @@ const val DECRYPT_PREFIX_BYTES = "decrypt.prefix.bytes"
 const val DECRYPT_PREFIX_ACTION = "decrypt.prefix.action"
 val PREFIX_ACTIONS = arrayOf("keep", "drop")
 
-val SECRET_ENCODINGS = arrayOf("text", "base64")
+val SECRET_ENCODINGS = arrayOf("text", "base64", "hex")
 val KEY_SIZES = arrayOf("16", "24", "32")
 val TAG_SIZES = arrayOf("96", "104", "112", "120", "128")
 val PAYLOAD_ENCODINGS = arrayOf("binary", "base64", "base64url")
@@ -55,8 +55,11 @@ fun decryptorFrom(configs: Map<String, Any?>): Decryptor {
 
     val keyBytes = oneOf(DECRYPT_KEY_BYTES, KEY_SIZES).toInt()
     val secret = required(DECRYPT_SECRET)
-    val bytes = if (oneOf(DECRYPT_SECRET_ENCODING, SECRET_ENCODINGS) == "base64") Base64.getDecoder().decode(secret)
-    else secret.toByteArray(Charsets.UTF_8)
+    val bytes = when (oneOf(DECRYPT_SECRET_ENCODING, SECRET_ENCODINGS)) {
+        "base64" -> Base64.getDecoder().decode(secret.trim())
+        "hex" -> java.util.HexFormat.of().parseHex(secret.trim()) // cifre esadecimali = byte della chiave
+        else -> secret.toByteArray(Charsets.UTF_8)
+    }
     require(bytes.size >= keyBytes) { "Secret is ${bytes.size} bytes, $keyBytes needed" }
     val ivBytes = required(DECRYPT_IV_BYTES).toIntOrNull()
     require(ivBytes != null && ivBytes > 0) { "$DECRYPT_IV_BYTES must be a positive number" }
