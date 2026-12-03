@@ -20,7 +20,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
@@ -579,7 +579,7 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
     fun openEditor(name: String, content: String, language: String) {
         val psiFileFromText: PsiFile = PsiFileFactory.getInstance(project).createFileFromText(name,
                 Language.findLanguageByID(language)!!, content, true, false)
-        FileEditorManager.getInstance(project).openFile(psiFileFromText.virtualFile)
+        OpenFileDescriptor(project, psiFileFromText.virtualFile).navigate(true)
     }
 
     private fun <T> format(s: T): Pair<String, String> {
