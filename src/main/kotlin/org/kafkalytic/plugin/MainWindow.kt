@@ -21,9 +21,8 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.OpenFileDescriptor
-import com.intellij.openapi.progress.BackgroundTaskQueue
 import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
@@ -80,8 +79,8 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
     private val config = stateComponent
     @Volatile
     private var runningTask: ProgressIndicator? = null
-    private val taskQueue = BackgroundTaskQueue(project, "Kafkalytic queue")
-    private val longTaskQueue = BackgroundTaskQueue(project, "Kafkalytic long task queue")
+    private val taskQueue = TaskQueue()
+    private val longTaskQueue = TaskQueue()
 
     init {
         LOG.info("Main window created")
@@ -272,7 +271,7 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
                                 }
                             }
                             menu.add("Copy topic messages to another") {
-                                val dialog = CopyDialog(topic, last.cluster, zRoot.children().toList() as List<KRootTreeNode>)
+                                val dialog = CopyDialog(topic, last.cluster, zRoot.children().toList().filterIsInstance<KRootTreeNode>())
                                 if (dialog.showAndGet()) {
                                     background(it, longTaskQueue) { progress ->
                                         try {
@@ -385,7 +384,9 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
             zRoot.remove(clusterNode)
             treeModel.reload(zRoot)
             tableModel.updateDetails(null)
-            config.removeCluster(clusterNode.userObject as Map<String, String>)
+            @Suppress("UNCHECKED_CAST") // il nodo del cluster contiene sempre la mappa delle proprieta'
+            val cluster = clusterNode.userObject as Map<String, String>
+            config.removeCluster(cluster)
         }
     }
 
@@ -499,7 +500,11 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
             if (file != null) {
                 try {
                     val clusters = Gson().fromJson(String(Files.readAllBytes(Paths.get(file.canonicalPath))), Map::class.java)
-                    clusters.forEach { addCluster((it.value as Map<String, String>).toMutableMap()) }
+                    clusters.forEach {
+                        @Suppress("UNCHECKED_CAST") // la struttura la scrive Export Clusters
+                        val cluster = it.value as Map<String, String>
+                        addCluster(cluster.toMutableMap())
+                    }
                 } catch (ex: RuntimeException) { // JSON non valido o con un'altra struttura
                     info("This is not a clusters.json file created by Export Clusters.\n" +
                             "For a .properties file use Add, then Load properties from file.")
@@ -533,7 +538,7 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
         }
     }
 
-    fun background(title: String, queue: BackgroundTaskQueue = taskQueue, task: (ProgressIndicator) -> Unit) {
+    fun background(title: String, queue: TaskQueue = taskQueue, task: (ProgressIndicator) -> Unit) {
         if (queue !== longTaskQueue) {
             background(project, title, queue, task)
         } else {
@@ -548,7 +553,7 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
         }
     }
 
-    class CancelableTask(title: String, project: Project?, val task: (ProgressIndicator) -> Unit) : Task.Backgroundable(project, title, true) {
+    class CancelableTask(title: String, project: Project?, private val queue: TaskQueue, val task: (ProgressIndicator) -> Unit) : Task.Backgroundable(project, title, true) {
         var cancel = false
         override fun run(indicator: ProgressIndicator) {
             LOG.info("background task started:$title")
@@ -560,16 +565,21 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
             cancel = true
             super.onCancel()
         }
+
+        // anche se annullato o fallito: passa al task successivo della coda
+        override fun onFinished() {
+            queue.done()
+        }
     }
 
-    fun background(project: Project?, title: String, queue: BackgroundTaskQueue, task: (ProgressIndicator) -> Unit) {
-        queue.run(CancelableTask(title, project, task))
+    fun background(project: Project?, title: String, queue: TaskQueue, task: (ProgressIndicator) -> Unit) {
+        queue.run(CancelableTask(title, project, queue, task))
     }
 
     fun openEditor(name: String, content: String, language: String) {
         val psiFileFromText: PsiFile = PsiFileFactory.getInstance(project).createFileFromText(name,
                 Language.findLanguageByID(language)!!, content, true, false)
-        FileEditorManager.getInstance(project).openTextEditor(OpenFileDescriptor(project, psiFileFromText.virtualFile), true)
+        FileEditorManager.getInstance(project).openFile(psiFileFromText.virtualFile, true)
     }
 
     private fun <T> format(s: T): Pair<String, String> {
@@ -662,6 +672,29 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
 
 fun foreground(task: () -> Unit) {
     ApplicationManager.getApplication().invokeLater(task)
+}
+
+/** Un task alla volta, in ordine di arrivo (sostituisce BackgroundTaskQueue, deprecata). */
+class TaskQueue {
+    private val pending = java.util.ArrayDeque<Task.Backgroundable>()
+    private var busy = false
+
+    @Synchronized fun run(task: Task.Backgroundable) {
+        pending.add(task)
+        next()
+    }
+
+    @Synchronized fun done() {
+        busy = false
+        next()
+    }
+
+    private fun next() {
+        if (busy) return
+        val task = pending.poll() ?: return
+        busy = true
+        ProgressManager.getInstance().run(task)
+    }
 }
 
 fun error(message: String, e: Throwable?) {

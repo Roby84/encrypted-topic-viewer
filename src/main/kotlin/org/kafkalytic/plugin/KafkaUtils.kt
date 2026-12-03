@@ -1,5 +1,6 @@
 package org.kafkalytic.plugin
 
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -207,6 +208,7 @@ inline fun withProducer(connection: Map<String, String>, compression: String, ba
     producer.close()
 }
 
+@OptIn(DelicateCoroutinesApi::class) // il lavoro dura quanto la produzione: non serve uno scope con ciclo di vita
 fun produceGeneratedMessages(producer: KafkaProducer<ByteArray, ByteArray>, topic: String, template: String,
                              messageSize: Int, messageNumber: Int, delay: Long, header: String, isCancelled: () -> Boolean) {
     val channel = Channel<Future<RecordMetadata>>()
@@ -227,7 +229,7 @@ fun produceGeneratedMessages(producer: KafkaProducer<ByteArray, ByteArray>, topi
 
             val message = ProducerRecord(topic, null,
                 "message$current".toByteArray(), template.replace(RANDOM_PLACEHOLDER, value).toByteArray(),
-                header?.let { createCustomHeader(it) }
+                createCustomHeader(header)
             )
             channel.send(producer.send(message));
             if (isCancelled()) {
@@ -262,7 +264,7 @@ fun produceGeneratedMessages(producer: KafkaProducer<ByteArray, ByteArray>, topi
 
 fun produceSingleMessage(producer: KafkaProducer<ByteArray, ByteArray>, topic: String, key: String, value: ByteArray, header: String) {
     try {
-        val message = ProducerRecord(topic, null, key.toByteArray(), value, header?.let { createCustomHeader(it) })
+        val message = ProducerRecord(topic, null, key.toByteArray(), value, createCustomHeader(header))
         producer.send(message).get()
         notify("Published $key")
     } catch (e: ExecutionException) {

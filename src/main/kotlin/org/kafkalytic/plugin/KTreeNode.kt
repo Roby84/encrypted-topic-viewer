@@ -117,7 +117,7 @@ class KRootTreeNode(val clusterProperties: MutableMap<String, String>) : KafkaTr
                         client.describeCluster().nodes().get().map {
                             object : DefaultMutableTreeNode(it.idString() + " (" + it.host() + ":" + it.port() + ")"), KafkaTableNode {
                                 override fun headers() = listOf("Property", "Value")
-                                override fun rows() = client?.describeConfigs(listOf(ConfigResource(ConfigResource.Type.BROKER, it.idString())))
+                                override fun rows() = client.describeConfigs(listOf(ConfigResource(ConfigResource.Type.BROKER, it.idString())))
                                         ?.all()?.get()?.values?.first()?.entries()?.sortedBy { it.name() }
                                         ?.map { configEntry ->
                                             arrayOf(configEntry.name().toString(), configEntry.value() ?: "")

@@ -34,7 +34,7 @@ class KafkalyticToolWindowFactory : ToolWindowFactory {
 
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
         val content = ContentFactory.getInstance().createContent(MainWindow(config, project), "", false)
-        toolWindow.contentManager!!.addContent(content)
+        toolWindow.contentManager.addContent(content)
     }
 }
 
