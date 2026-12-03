@@ -18,7 +18,7 @@
     ]]></description>
 
     <change-notes><![CDATA[
-        <ul><li>1.0.9: no deprecated IntelliJ API (own task queue, openFile) and no compiler warnings.</li>
+        <ul><li>1.1.0: no deprecated IntelliJ API (own task queue, non-deprecated openFile) and no compiler warnings.</li>
             <li>1.0.8: one valid JSON per message (key, partition, offset, headers, value; nested JSON strings expanded),
             Recent keeps listening for new messages until Stop, tool window icon visible on dark themes.</li>
             <li>1.0.7: the secret can also be given as hexadecimal digits.</li>

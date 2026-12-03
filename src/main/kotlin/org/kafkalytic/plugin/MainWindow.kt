@@ -579,7 +579,7 @@ class MainWindow(stateComponent: KafkaStateComponent, private val project: Proje
     fun openEditor(name: String, content: String, language: String) {
         val psiFileFromText: PsiFile = PsiFileFactory.getInstance(project).createFileFromText(name,
                 Language.findLanguageByID(language)!!, content, true, false)
-        FileEditorManager.getInstance(project).openFile(psiFileFromText.virtualFile, true)
+        FileEditorManager.getInstance(project).openFile(psiFileFromText.virtualFile)
     }
 
     private fun <T> format(s: T): Pair<String, String> {
